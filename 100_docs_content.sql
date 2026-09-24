@@ -1071,13 +1071,18 @@ $$;
 create or replace function public.get_site_nav(_site_code text)
 returns table(
     __level integer, __node_path text, __label text, __full_title text,
-    __slug text, __doc_set_code text, __url text, __is_section boolean, __has_children boolean
+    __slug text, __doc_set_code text, __url text, __is_section boolean, __has_children boolean,
+    __sort_order integer
 )
 language sql
 stable
 as $$
+    -- sort_order is projected, not just ordered by: the renderer feeds it to the header's
+    -- fit engine as each item's collapse priority, so the editorial order that decides WHERE
+    -- an item sits also decides WHICH item yields first when the bar runs out of room.
     select ext.nlevel(n.node_path)::integer, n.node_path::text, n.label, n.full_title,
-           n.slug, n.doc_set_code, n.url, n.is_section, n.has_children
+           n.slug, n.doc_set_code, n.url, n.is_section, n.has_children,
+           n.sort_order
     from public.site_nav n
         inner join public.site s on s.site_id = n.site_id
     where s.code = _site_code

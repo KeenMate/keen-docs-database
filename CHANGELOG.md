@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## `get_site_nav` projects `sort_order` - 2026-09-24
+
+`get_site_nav` **ordered by** `sort_key` but never returned the editorial rank itself, so a consumer
+could reproduce the nav's order but not its *importance*. keen-docs' header needs exactly that: its
+fit engine collapses the lowest-priority nav item first when the bar runs out of room, and with no
+rank in the payload every item tied at the default and shed in DOM order — an accident of markup
+rather than a decision anyone made.
+
+- **`public.get_site_nav`** gains `__sort_order integer` to its returns table, projected straight
+  from `site_nav.sort_order` (the column already existed, `not null default 0`). Ordering is
+  unchanged. Purely additive — existing positional consumers keep working.
+
+Regenerate the Elixir wrappers in keen-docs after this (`make db-gen` there): it touches
+`models/get_site_nav_model.ex` + `parsers/get_site_nav_processor.ex`.
+
 ## Global (hub) site domain - 2026-08-04
 
 The aggregate site (docs.keenmate.dev) is now first-class, as its **own** tables parallel to
