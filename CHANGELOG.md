@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## `backend-guidelines` seeds an installed theme - 2026-09-29
+
+`999_examples.sql` now sets `settings := {"theme": {"id": "cobalt2"}}` on the `backend-guidelines`
+doc set, so the seed exercises keen-docs' installed-theme path (a `../keen-docs-themes` package
+declared in keen-docs' `keendocs.json`). The hub and `web-multiselect` deliberately stay unthemed so
+the pure-css baseline stays covered too. Seed-only — no function or schema change, no `db-gen` needed.
+
 ## `get_site_nav` projects `sort_order` - 2026-09-24
 
 `get_site_nav` **ordered by** `sort_key` but never returned the editorial rank itself, so a consumer

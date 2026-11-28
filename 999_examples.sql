@@ -492,7 +492,11 @@ select * from public.ensure_document('examples', 'seed', 'infrastructure', 'aws'
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 3. GUIDE set: flat, single 'main' variant with show_in_path = false (no version segment)
 -- ─────────────────────────────────────────────────────────────────────────────
-select * from public.ensure_doc_set('examples', 'seed', 'backend-guidelines', 'Backend Guidelines', 'guide');
+-- Themed with an installed keen-docs theme (../keen-docs-themes/cobalt2, declared in keen-docs'
+-- keendocs.json): settings.theme.id selects both its colour tokens and its render contract. The
+-- hub and web-multiselect stay on the pure-css baseline so both paths are always exercised.
+select * from public.ensure_doc_set('examples', 'seed', 'backend-guidelines', 'Backend Guidelines', 'guide',
+    _settings := '{"theme": {"id": "cobalt2"}}'::jsonb);
 
 select * from public.ensure_doc_variant('examples', 'seed', 'backend-guidelines', 'main',
     _title := 'Guide', _is_default := true, _show_in_path := false, _sort_order := 0);
