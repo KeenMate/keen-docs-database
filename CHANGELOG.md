@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Publish write path: assets, nav links, pruning; content domain split - 2026-11-28
+
+The database side of keen-docs' content bundle (`keen-docs/docs/content-bundle.md`): what the
+`keendocs publish` ingest needs beyond the existing `ensure_*` upserts.
+
+- **Split** `100_docs_content.sql` (1092 lines) into `100_tables_docs` · `101_functions_docs_internal`
+  · `102_functions_docs_write` · `103_functions_docs_read` · `104_tables_site` · `105_functions_site`,
+  the `postgresql-permissions-model` layout. Pure move; db-gen output was byte-identical.
+- **`public.doc_asset`** — a bundle's `assets/` files, per variant or set-wide (null variant), bytes
+  in `content_blob` so an asset shared by several variants is stored once. `ensure_doc_asset`,
+  `get_doc_asset`, `list_doc_assets`.
+- **`doc_nav.url`** — external-link leaves. `ck_doc_nav_target`: a leaf targets a page *or* a url,
+  a section neither; `ck_doc_nav_url`: http(s) or site-relative only, so `javascript:` / `data:`
+  can't get in even past the ingest's own check. `ensure_doc_nav` gains `_url`; `get_doc_nav`
+  returns `__url`.
+- **One default variant per set** — `ensure_doc_variant(_is_default := true)` clears the flag on the
+  set's other variants first; `uq_doc_variant_default` is the backstop.
+- **Pruning** — `delete_document`, `delete_doc_asset` (single rows; the ingest diffs against the new
+  `list_documents` / `list_doc_assets`), `delete_doc_nav` (the nav is published as a whole), and
+  `delete_unreferenced_content_blobs` (maintenance, run outside a publish).
+- **Seed** — the `shared` changelog/migration pages now pass their front matter (they stored `{}`);
+  web-multiselect gets a set-wide `logo.svg`, a `2.0.0` demo-data asset and a "GitHub ↗" url leaf.
+- **Tests** — new `tests/test_docs_publish` suite (15 checks): single default, nav url rules, asset
+  dedup + set-wide addressing, pruning incl. a nested slug, blob collection.
+
 ## `backend-guidelines` seeds an installed theme - 2026-09-29
 
 `999_examples.sql` now sets `settings := {"theme": {"id": "cobalt2"}}` on the `backend-guidelines`

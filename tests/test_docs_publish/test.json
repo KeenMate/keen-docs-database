@@ -1,0 +1,6 @@
+{
+  "name": "Docs Publish Test Suite",
+  "description": "Publish/ingest write path: single default variant, nav url leaves, asset dedup, pruning, blob collection",
+  "always_cleanup": true,
+  "isolation": "none"
+}

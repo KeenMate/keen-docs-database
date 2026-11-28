@@ -403,7 +403,8 @@ A **doc-set-wide** page — one changelog for the whole component, reachable at
 
 - Independent dropdown / popover sizing via `--ms-dropdown-width`.
 - Tree render callback receives full tree context (`isBranch`, `level`, `path`, …).
-$md$);
+$md$,
+    _frontmatter := '{"description": "Notable changes across web-multiselect releases.", "keywords": ["changelog", "releases", "history", "breaking changes"]}'::jsonb);
 
 select * from public.ensure_document('examples', 'seed', 'web-multiselect', 'shared', 'migration', 'Migration v1 → v2',
     _content := $md$---
@@ -435,7 +436,8 @@ el.onChange = (e) => save(e.detail.selectedValues);
 :::code{lang=js}
 el.setAttributes({ searchPlaceholder: 'Search…', isCounterShown: true });
 :::
-$md$);
+$md$,
+    _frontmatter := '{"description": "The breaking API changes in the v2 core-adoption major, and how to update.", "keywords": ["migration", "upgrade", "breaking changes", "v2"]}'::jsonb);
 
 -- Navigation tree (public.doc_nav) — the authored sidebar, mirroring an mkdocs `nav:`.
 -- Parents are ensured before children (full_title / sort_key derive from the parent). Leaves
@@ -447,6 +449,7 @@ $md$);
 --     Overview                       (leaf → index, versioned)
 --     Changelog                      (leaf → changelog, shared)
 --     Migration v1 → v2              (leaf → migration, shared)
+--     GitHub ↗                       (leaf → external url)
 --   Guides                          (section)
 --     Form integration              (leaf → form-integration)
 --   Live demos                      (section)
@@ -461,6 +464,9 @@ select * from public.ensure_doc_nav('examples', 'seed', 'web-multiselect', 'proj
     _slug := 'changelog', _variant_code := 'shared', _sort_order := 1);
 select * from public.ensure_doc_nav('examples', 'seed', 'web-multiselect', 'project/migration', 'Migration v1 → v2',
     _slug := 'migration', _variant_code := 'shared', _sort_order := 2);
+-- An external-link leaf: _url instead of _slug (never both).
+select * from public.ensure_doc_nav('examples', 'seed', 'web-multiselect', 'project/repository', 'GitHub ↗',
+    _url := 'https://github.com/keenmate/web-multiselect', _sort_order := 3);
 
 select * from public.ensure_doc_nav('examples', 'seed', 'web-multiselect', 'guides', 'Guides',
     _is_section := true, _sort_order := 1);
@@ -471,6 +477,13 @@ select * from public.ensure_doc_nav('examples', 'seed', 'web-multiselect', 'demo
     _is_section := true, _sort_order := 2);
 select * from public.ensure_doc_nav('examples', 'seed', 'web-multiselect', 'demos/islands', 'Interactive islands',
     _slug := 'islands', _sort_order := 0);
+
+-- Assets (a bundle's assets/ folders). The set-wide logo is what settings.theme.logo
+-- ('assets/logo.svg') points at; the 2.0.0 one is demo data scoped to that version line.
+select * from public.ensure_doc_asset('examples', 'seed', 'web-multiselect', null, 'logo.svg',
+    convert_to('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#4f46e5"/><path d="M9 11h14M9 16h14M9 21h9" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>', 'UTF8'));
+select * from public.ensure_doc_asset('examples', 'seed', 'web-multiselect', '2.0.0', 'data/technologies.json',
+    convert_to('[{"value":"js","label":"JavaScript","group":"Languages"},{"value":"ts","label":"TypeScript","group":"Languages"},{"value":"ex","label":"Elixir","group":"Languages"},{"value":"pg","label":"PostgreSQL","group":"Databases"}]', 'UTF8'));
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 2. INFRASTRUCTURE set: azure / aws divisions, no versions, no package

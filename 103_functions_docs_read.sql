@@ -12,6 +12,9 @@
  * - public.get_default_variant
  * - public.get_document
  * - public.get_document_index
+ * - public.list_documents
+ * - public.list_doc_assets
+ * - public.get_doc_asset
  * - public.resolve_doc_variant
  * - public.search_documents
  *
@@ -68,13 +71,13 @@ $$;
 create or replace function public.get_doc_nav(_doc_set_code text)
 returns table(
     __level integer, __node_path text, __label text, __full_title text,
-    __slug text, __variant_code text, __is_section boolean, __has_children boolean
+    __slug text, __variant_code text, __url text, __is_section boolean, __has_children boolean
 )
 language sql
 stable
 as $$
     select ext.nlevel(n.node_path)::integer, n.node_path::text, n.label, n.full_title,
-           n.slug, n.variant_code, n.is_section, n.has_children
+           n.slug, n.variant_code, n.url, n.is_section, n.has_children
     from public.doc_nav n
         inner join public.doc_set s on s.doc_set_id = n.doc_set_id
     where s.code = _doc_set_code
@@ -154,6 +157,57 @@ begin
           and v.code = _variant_code
           and d.slug = _slug;
 end;
+$$;
+
+-- public.list_documents — a variant's pages with their content hashes, by slug. Ingest diffs
+-- this against a bundle: an unchanged sha needs no write, a slug the bundle lacks is pruned.
+create or replace function public.list_documents(_doc_set_code text, _variant_code text)
+returns table(__slug text, __title text, __content_sha text)
+language sql
+stable
+as $$
+    select d.slug, d.title, d.content_sha
+    from public.document d
+        inner join public.doc_variant v on v.doc_variant_id = d.doc_variant_id
+        inner join public.doc_set s     on s.doc_set_id = v.doc_set_id
+    where s.code = _doc_set_code
+      and v.code = _variant_code
+    order by d.slug;
+$$;
+
+-- public.list_doc_assets — a variant's assets (or the set-wide ones when _variant_code is
+-- null) with their content hashes, by path. Same role as list_documents for ingest.
+create or replace function public.list_doc_assets(_doc_set_code text, _variant_code text)
+returns table(__path text, __content_sha text, __byte_size bigint)
+language sql
+stable
+as $$
+    select a.path, a.content_sha, b.byte_size
+    from public.doc_asset a
+        inner join public.doc_set s      on s.doc_set_id = a.doc_set_id
+        inner join public.content_blob b on b.sha = a.content_sha
+        left join public.doc_variant v   on v.doc_variant_id = a.doc_variant_id
+    where s.code = _doc_set_code
+      and v.code is not distinct from _variant_code
+    order by a.path;
+$$;
+
+-- public.get_doc_asset — one asset's bytes, for the /_assets/ routes. _variant_code null =
+-- a set-wide asset. The caller derives the content type from the path's extension.
+create or replace function public.get_doc_asset(_doc_set_code text, _variant_code text, _path text)
+returns table(__path text, __content bytea, __content_sha text, __byte_size bigint)
+rows 1
+language sql
+stable
+as $$
+    select a.path, b.content, a.content_sha, b.byte_size
+    from public.doc_asset a
+        inner join public.doc_set s      on s.doc_set_id = a.doc_set_id
+        inner join public.content_blob b on b.sha = a.content_sha
+        left join public.doc_variant v   on v.doc_variant_id = a.doc_variant_id
+    where s.code = _doc_set_code
+      and v.code is not distinct from _variant_code
+      and a.path = _path;
 $$;
 
 -- public.resolve_doc_variant — given an installed package version, find the variant whose

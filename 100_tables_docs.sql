@@ -32,7 +32,7 @@ select *
 from public.start_version_update('1',
     'keen-docs content domain',
     _component := 'keen_docs',
-    _description := 'public.doc_set/doc_set_package/doc_variant/document/content_blob + ensure/get/resolve/search');
+    _description := 'public.doc_set/doc_set_package/doc_variant/document/content_blob/doc_asset/doc_nav + ensure/delete/get/list/resolve/search');
 
 -- ---------------------------------------------------------------------------
 -- Lookups (const) — FK, not enum/CHECK, so new values are data not migrations
@@ -157,6 +157,8 @@ create table if not exists public.doc_variant (
 );
 
 create unique index if not exists uq_doc_variant on public.doc_variant (doc_set_id, code);
+-- At most one default variant per set; ensure_doc_variant clears the others before it sets one.
+create unique index if not exists uq_doc_variant_default on public.doc_variant (doc_set_id) where is_default;
 
 -- Content-addressed blob store: a file's bytes are stored once per sha, deduped across
 -- every variant and set that contains them. Immutable, so no updated_* columns.
@@ -201,6 +203,25 @@ create index        if not exists ix_document_search on public.document using gi
 create index        if not exists ix_trgm_document_search
     on public.document using gist (nrm_search_data ext.gist_trgm_ops);
 
+-- A file shipped in a content bundle's assets/ folder: an image, demo data, a helper JS module,
+-- the component's custom-elements.json. Scoped to a variant, or to the whole set when
+-- doc_variant_id is null. `path` is relative to that assets/ folder ('samples.js', 'img/logo.svg').
+-- The bytes live in content_blob, so an asset shared by several variants is stored once. The
+-- content type is NOT stored: the server derives it from the extension against a fixed whitelist.
+create table if not exists public.doc_asset (
+    created_at     timestamp with time zone default now()           not null,
+    created_by     text                     default 'unknown'::text not null,
+    updated_at     timestamp with time zone default now()           not null,
+    updated_by     text                     default 'unknown'::text not null,
+    doc_asset_id   bigint  generated always as identity primary key,
+    doc_set_id     integer not null references public.doc_set,
+    doc_variant_id integer references public.doc_variant,
+    path           text    not null,
+    content_sha    text    not null references public.content_blob
+);
+
+create unique index if not exists uq_doc_asset on public.doc_asset (doc_set_id, doc_variant_id, path) nulls not distinct;
+
 -- public.doc_nav — the authored navigation tree of a set, ONE row per node, stored as a
 -- materialized path (ext.ltree) so rendering the sidebar is a single ordered select with no
 -- recursion at all (the auth.permission / gcp-documenthub category_tree pattern). Precomputed:
@@ -210,9 +231,11 @@ create index        if not exists ix_trgm_document_search
 --   has_children : set on the PARENT at write time, so "is this a branch?" is a column read.
 --   full_title   : the breadcrumb ("Guides / Forms"), denormalized from the ancestors.
 -- A node is either a SECTION (a grouping label, slug null) or a LEAF pointing at a page by
--- slug. slug is version-independent — the harness resolves slug → document in the variant it
--- is rendering — so the same nav serves every version. variant_code optionally pins a leaf
--- to one variant (e.g. a doc-set-wide 'main' page); null means "the active variant".
+-- slug, or an external link by url (never both). slug is version-independent — the harness
+-- resolves slug → document in the variant it is rendering — so the same nav serves every
+-- version. variant_code optionally pins a leaf to one variant (e.g. a doc-set-wide 'shared'
+-- page); null means "the active variant". url is http(s) or site-relative only, so a
+-- javascript: / data: link can't get in even if the ingest's own check is bypassed.
 create table if not exists public.doc_nav (
     created_at   timestamp with time zone default now()           not null,
     created_by   text                     default 'unknown'::text not null,
@@ -225,10 +248,14 @@ create table if not exists public.doc_nav (
     full_title   text,
     slug         text,
     variant_code text,
+    url          text,
     is_section   boolean   not null default false,
     has_children boolean   not null default false,
     sort_order   integer   not null default 0,
-    sort_key     text
+    sort_key     text,
+    constraint ck_doc_nav_target check (
+        case when is_section then num_nonnulls(slug, url) = 0 else num_nonnulls(slug, url) = 1 end),
+    constraint ck_doc_nav_url check (url is null or url ~* '^(https?://|/)')
 );
 
 create unique index if not exists uq_doc_nav      on public.doc_nav (doc_set_id, node_path);
