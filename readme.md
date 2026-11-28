@@ -13,13 +13,13 @@ This is a standalone PostgreSQL framework that provides complete tenant/user/gro
 > framework below is the borrowed foundation; keen-docs' own **content domain** is layered on top.
 >
 > - **Migration layering:** `000`–`099` = the framework (common helpers, version management, const, auth).
->   keen-docs' domain starts at **`100_docs_content.sql`**; example seed data is **`999_examples.sql`**
+>   keen-docs' domain is **`100`–`105`** (tables / functions split per area); example seed data is **`999_examples.sql`**
 >   (a swept migration, so `make setup` recreates it every run).
 > - **Content model:** `public.doc_set` → `public.doc_variant` → `public.document`, plus a
 >   content-addressed `public.content_blob`, three `const` lookups (`doc_set_kind`, `package_ecosystem`,
 >   `version_maturity`), and `ensure_*` / `get_*` / `list_*` / `resolve_doc_variant` / `search_documents`
 >   functions. Authored to the Bliss PostgreSQL guidelines. See the top of
->   [`CHANGELOG.md`](./CHANGELOG.md) and [`100_docs_content.sql`](./100_docs_content.sql).
+>   [`CHANGELOG.md`](./CHANGELOG.md) and [`100_tables_docs.sql`](./100_tables_docs.sql).
 > - **Toolchain:** applied by **debee** (`make setup` = `fullService`); the keen-docs Elixir app generates
 >   typed wrappers from these functions with **db-gen**. Connection is retargeted to `keen_docs`
 >   (`debee.env` `DBDESTDB`, `000_create_database.sql`); grants via the post-update `99_fix_permissions.sql`.

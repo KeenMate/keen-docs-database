@@ -22,7 +22,7 @@ Migrations are applied by **debee** and swept in order. A file is swept **only**
 | `000_create_database.sql` | recreate script (`db_name` = `keen_docs`) |
 | `001`–`009` | common framework (helpers, version management) — **don't touch** |
 | `010`/`012`/`013` | framework examples (auth prereq, const, auth tables) — illustrative |
-| `100_docs_content.sql` | **keen-docs content domain** (the schema we own) |
+| `100`–`105` | **keen-docs content domain** (the schema we own), split like `postgresql-permissions-model`: `100_tables_docs` (const lookups + doc_set/variant/document/blob/nav) · `101_functions_docs_internal` (search-text helpers) · `102_functions_docs_write` (`ensure_*`/`delete_*`) · `103_functions_docs_read` (`get_*`/`list_*`/resolve/search) · `104_tables_site` · `105_functions_site` (the hub). New tables → a `tables_*` file, new functions → the matching `functions_*` file; a file defining a `language sql` function must come after every table and function it references. |
 | `999_examples.sql` | **keen-docs example seed** (swept → recreated every `make setup`) |
 | `99_fix_permissions.sql` | post-update script (2-digit → NOT swept; referenced by `debee.env` `DBPOSTUPDATESCRIPTS`). Grants + `REASSIGN OWNED` to the `keen_docs` role. |
 
@@ -41,7 +41,7 @@ wrongly swept as migration #99 — it was deleted; the real post-update script i
   here → `make db-gen` in keen-docs.
 - Both need the DB reachable — **VPN to `db-01.km8.local`**.
 
-## Conventions for the content domain (`100_docs_content.sql`)
+## Conventions for the content domain (`100`–`105`)
 
 All SQL follows the **Bliss PostgreSQL guidelines** (`C:\Git\BlissFramework\web\docs\coding-guidelines-postgres`);
 `postgresql-permissions-model` is the reference implementation — "when in doubt, do what it does".
